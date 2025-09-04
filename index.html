@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe</title>
+    <!-- Use Tailwind CSS for rapid styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+        }
+        /* Custom CSS for the game board grid */
+        .game-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 12px;
+        }
+        .game-cell {
+            width: 100px;
+            height: 100px;
+            background-color: #4a5568; /* A lighter gray for contrast */
+            border: 2px solid #a0aec0; /* A visible border */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3); /* A more prominent shadow */
+            
+            @apply flex items-center justify-center text-4xl font-bold rounded-lg cursor-pointer transition-transform duration-200 transform hover:scale-105;
+        }
+        .game-cell:not(.disabled):hover {
+            box-shadow: 0 0 15px rgba(255, 255, 255, 0.2);
+        }
+        .x-player {
+            color: #d8b2e5; /* A vibrant purple */
+        }
+        .o-player {
+            color: #90cdf4; /* A vibrant light blue */
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center min-h-screen p-4">
+
+    <!-- Mode Selection Container -->
+    <div id="mode-selection" class="flex flex-col items-center justify-center p-8 bg-gray-800 rounded-2xl shadow-2xl space-y-8">
+        <h1 class="text-4xl font-bold tracking-tight text-white">Tic-Tac-Toe</h1>
+        <h2 class="text-2xl font-semibold text-center">Choose Your Mode</h2>
+        <div class="flex flex-col space-y-4">
+            <button id="ai-mode-button" class="px-6 py-2 text-white font-semibold rounded-full bg-indigo-600 hover:bg-indigo-700 transition-colors duration-200 shadow-lg">
+                Play against AI
+            </button>
+            <button id="two-player-mode-button" class="px-6 py-2 text-white font-semibold rounded-full bg-indigo-600 hover:bg-indigo-700 transition-colors duration-200 shadow-lg">
+                2 Player Mode
+            </button>
+        </div>
+    </div>
+
+    <!-- Main Game Container (initially hidden) -->
+    <div id="game-container" class="hidden flex-col items-center justify-center p-8 bg-gray-800 rounded-2xl shadow-2xl space-y-8">
+        <h1 class="text-4xl font-bold tracking-tight text-white">Tic-Tac-Toe</h1>
+
+        <!-- Status Message -->
+        <div id="status-message" class="text-2xl font-semibold text-center h-8">
+            <!-- Dynamic status message -->
+        </div>
+
+        <!-- Game Board -->
+        <div id="game-board" class="game-grid">
+            <!-- The cells will be dynamically created by JavaScript -->
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="flex flex-row space-x-4">
+            <!-- Back Button -->
+            <button id="back-button" class="px-6 py-2 text-white font-semibold rounded-full bg-slate-600 hover:bg-slate-700 transition-colors duration-200 shadow-lg">
+                Back
+            </button>
+            <!-- Restart Button -->
+            <button id="restart-button" class="px-6 py-2 text-white font-semibold rounded-full bg-indigo-600 hover:bg-indigo-700 transition-colors duration-200 shadow-lg">
+                Restart Game
+            </button>
+        </div>
+
+        <!-- Message Box for Alerts (replaces alert()) -->
+        <div id="message-box" class="fixed inset-0 bg-gray-900 bg-opacity-70 flex items-center justify-center hidden z-50">
+            <div class="bg-gray-800 p-6 rounded-xl shadow-2xl max-w-sm w-full text-center">
+                <p id="message-text" class="text-xl font-bold mb-4 text-white"></p>
+                <button id="close-message" class="px-4 py-2 bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition-colors">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript Game Logic -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const modeSelection = document.getElementById('mode-selection');
+            const gameContainer = document.getElementById('game-container');
+            const aiModeButton = document.getElementById('ai-mode-button');
+            const twoPlayerModeButton = document.getElementById('two-player-mode-button');
+            const boardElement = document.getElementById('game-board');
+            const statusMessage = document.getElementById('status-message');
+            const backButton = document.getElementById('back-button');
+            const restartButton = document.getElementById('restart-button');
+            const messageBox = document.getElementById('message-box');
+            const messageText = document.getElementById('message-text');
+            const closeMessageButton = document.getElementById('close-message');
+
+            let board = ['', '', '', '', '', '', '', '', ''];
+            let currentPlayer = 'X';
+            let isGameActive = true;
+            let gameMode = 'two-player'; // Default mode
+
+            const winningConditions = [
+                [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+                [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+                [0, 4, 8], [2, 4, 6]            // Diagonals
+            ];
+
+            // Renders the board cells based on the 'board' array
+            const renderBoard = () => {
+                boardElement.innerHTML = '';
+                board.forEach((cell, index) => {
+                    const cellElement = document.createElement('button');
+                    cellElement.classList.add('game-cell');
+                    cellElement.dataset.index = index;
+                    cellElement.textContent = cell;
+                    cellElement.classList.toggle('x-player', cell === 'X');
+                    cellElement.classList.toggle('o-player', cell === 'O');
+                    boardElement.appendChild(cellElement);
+                });
+            };
+
+            // Updates the status message text
+            const updateStatus = (message) => {
+                statusMessage.textContent = message;
+            };
+
+            // Displays a custom message box instead of using alert()
+            const showMessage = (text) => {
+                messageText.textContent = text;
+                messageBox.classList.remove('hidden');
+            };
+
+            // Checks for a win condition
+            const checkWin = () => {
+                for (let i = 0; i < winningConditions.length; i++) {
+                    const [a, b, c] = winningConditions[i];
+                    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                        isGameActive = false;
+                        updateStatus(`${currentPlayer} has won!`);
+                        showMessage(`${currentPlayer} has won!`);
+                        return true;
+                    }
+                }
+                return false;
+            };
+
+            // Checks for a draw condition
+            const checkDraw = () => {
+                if (!board.includes('') && !checkWin()) {
+                    isGameActive = false;
+                    updateStatus('Game is a draw!');
+                    showMessage('Game is a draw!');
+                    return true;
+                }
+                return false;
+            };
+
+            // AI Logic: Finds the first available empty cell
+            const makeAIMove = () => {
+                if (!isGameActive) return;
+
+                const emptyCells = board.map((cell, index) => cell === '' ? index : null).filter(val => val !== null);
+                if (emptyCells.length > 0) {
+                    const randomIndex = Math.floor(Math.random() * emptyCells.length);
+                    const aiMoveIndex = emptyCells[randomIndex];
+                    board[aiMoveIndex] = 'O';
+                    renderBoard();
+
+                    if (!checkWin() && !checkDraw()) {
+                        currentPlayer = 'X';
+                        updateStatus(`Player ${currentPlayer}'s Turn`);
+                    }
+                }
+            };
+
+            // Handles a cell click event
+            const handleCellClick = (event) => {
+                const clickedCell = event.target;
+                const clickedCellIndex = parseInt(clickedCell.dataset.index);
+
+                // Prevent placing a mark if the game is over or the cell is already taken
+                if (!isGameActive || board[clickedCellIndex] !== '') {
+                    return;
+                }
+
+                // Update the board for the human player
+                board[clickedCellIndex] = currentPlayer;
+                renderBoard();
+
+                // Check for a win or a draw
+                if (!checkWin() && !checkDraw()) {
+                    if (gameMode === 'two-player') {
+                        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+                        updateStatus(`Player ${currentPlayer}'s Turn`);
+                    } else if (gameMode === 'ai') {
+                        // AI's turn
+                        currentPlayer = 'O'; // Temporarily set to O for AI's move
+                        updateStatus(`AI is thinking...`);
+                        setTimeout(() => makeAIMove(), 500); // Simulate AI thinking time
+                    }
+                }
+            };
+
+            // Resets the game to its initial state
+            const restartGame = () => {
+                board = ['', '', '', '', '', '', '', '', ''];
+                isGameActive = true;
+                currentPlayer = 'X';
+                updateStatus(`Player ${currentPlayer}'s Turn`);
+                renderBoard();
+                messageBox.classList.add('hidden'); // Ensure message box is hidden on restart
+            };
+
+            // Handles switching back to mode selection
+            const backToModeSelection = () => {
+                restartGame(); // Reset the game state
+                gameContainer.classList.add('hidden'); // Hide game board
+                modeSelection.classList.remove('hidden'); // Show mode selection
+            };
+
+            // Event listeners for mode selection and buttons
+            aiModeButton.addEventListener('click', () => {
+                gameMode = 'ai';
+                modeSelection.classList.add('hidden');
+                gameContainer.classList.remove('hidden');
+                updateStatus(`Player X's Turn`);
+                renderBoard();
+            });
+
+            twoPlayerModeButton.addEventListener('click', () => {
+                gameMode = 'two-player';
+                modeSelection.classList.add('hidden');
+                gameContainer.classList.remove('hidden');
+                updateStatus(`Player X's Turn`);
+                renderBoard();
+            });
+
+            boardElement.addEventListener('click', handleCellClick);
+            restartButton.addEventListener('click', restartGame);
+            backButton.addEventListener('click', backToModeSelection);
+            closeMessageButton.addEventListener('click', () => {
+                messageBox.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
